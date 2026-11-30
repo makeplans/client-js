@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@makeplans/client: services and free times</title>
+  <link rel="stylesheet" href="examples.css">
+</head>
+<body>
+  <p><a href="index.html">← All examples</a></p>
+  <h1>Services and their next free times</h1>
+  <p class="note">Made-up data. Add <code>?account=youraccount</code> to the address to read a real account (this page's address must then be the account's embed URL).</p>
+
+  <div id="services">Loading…</div>
+
+  <template id="service">
+    <section>
+      <h2></h2>
+      <p></p>
+      <ul></ul>
+    </section>
+  </template>
+
+  <script src="fake-api.js"></script>
+  <script src="../dist/makeplans.js"></script>
+  <script>
+    var account = new URLSearchParams(location.search).get('account');
+    var mp = account ? new Makeplans(account) : new Makeplans('example', {fetch: fakeFetch});
+
+    var time = new Intl.DateTimeFormat('en', {weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit'});
+
+    async function show() {
+      var list = document.getElementById('services');
+      var services = await mp.services();
+      list.textContent = '';
+
+      for (var service of services) {
+        var section = document.getElementById('service').content.cloneNode(true);
+        section.querySelector('h2').textContent = service.title;
+        section.querySelector('p').textContent = service.interval + ' minutes' + (service.price ? ', ' + service.price : '');
+
+        // The first day with a free time, then that day's times
+        var date = await mp.nextAvailableDate(service.id);
+        var slots = date ? await mp.slots(service.id, {from: date, to: date}) : [];
+        var times = section.querySelector('ul');
+        slots.slice(0, 4).forEach(function(slot) {
+          times.appendChild(document.createElement('li')).textContent = time.format(slot.start);
+        });
+        if (!slots.length) times.outerHTML = '<p>No free times in the next 90 days.</p>';
+
+        list.appendChild(section);
+      }
+    }
+
+    show().catch(function(error) {
+      document.getElementById('services').textContent = error.message;
+    });
+  </script>
+</body>
+</html>

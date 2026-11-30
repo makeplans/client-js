@@ -1,0 +1,30 @@
+{
+  "name": "@makeplans/client",
+  "version": "0.1.0",
+  "description": "Client for the Makeplans public API: services, free times and bookings from the browser, with no API key",
+  "keywords": ["makeplans", "booking", "appointments", "scheduling", "api"],
+  "homepage": "https://developer.makeplans.com",
+  "license": "MIT",
+  "author": "MakePlans AS",
+  "type": "module",
+  "main": "./dist/makeplans.cjs",
+  "module": "./src/makeplans.js",
+  "types": "./makeplans.d.ts",
+  "exports": {
+    ".": {
+      "import": {"types": "./makeplans.d.ts", "default": "./src/makeplans.js"},
+      "require": {"types": "./dist/makeplans.d.cts", "default": "./dist/makeplans.cjs"}
+    }
+  },
+  "unpkg": "dist/makeplans.js",
+  "jsdelivr": "dist/makeplans.js",
+  "files": ["src", "dist", "makeplans.d.ts"],
+  "sideEffects": false,
+  "engines": {"node": ">=18"},
+  "scripts": {
+    "build": "node build.js",
+    "test": "node build.js && node --test",
+    "prepare": "node build.js"
+  },
+  "publishConfig": {"access": "public"}
+}

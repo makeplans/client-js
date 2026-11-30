@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@makeplans/client: a booking from start to end</title>
+  <link rel="stylesheet" href="examples.css">
+</head>
+<body>
+  <p><a href="index.html">← All examples</a></p>
+  <h1>A booking from start to end</h1>
+  <p class="note">Made-up data; nothing is sent. The code is 123456. With <code>?account=youraccount&amp;service-id=15</code> it makes real bookings on that account.</p>
+
+  <section id="pick">
+    <h2>1. Pick a time</h2>
+    <div id="times">Loading…</div>
+  </section>
+
+  <form id="details" hidden>
+    <h2>2. Your details</h2>
+    <p id="chosen"></p>
+    <label>Name <input name="name" required></label>
+    <label>Email <input name="email" type="email" required></label>
+    <button>Book</button>
+    <p role="alert" id="book-error"></p>
+  </form>
+
+  <form id="verify" hidden>
+    <h2>3. Confirm</h2>
+    <label>The code we sent to your email <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+    <button>Confirm</button>
+    <p role="alert" id="code-error"></p>
+  </form>
+
+  <section id="done" hidden>
+    <h2>Booked</h2>
+    <p id="result"></p>
+    <p><a id="calendar">Add to calendar</a></p>
+  </section>
+
+  <script src="fake-api.js"></script>
+  <script src="../dist/makeplans.js"></script>
+  <script>
+    var params = new URLSearchParams(location.search);
+    var mp = params.get('account') ? new Makeplans(params.get('account')) : new Makeplans('example', {fetch: fakeFetch});
+    var serviceId = params.get('service-id') || 15;
+
+    var time = new Intl.DateTimeFormat('en', {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+    var step = function(id) {
+      ['pick', 'details', 'verify', 'done'].forEach(function(name) { document.getElementById(name).hidden = name !== id; });
+    };
+    var slot, booking;
+
+    // 1. The free times of the next week, as buttons
+    async function showTimes() {
+      var from = new Date();
+      var to = new Date();
+      to.setDate(to.getDate() + 7);
+      var slots = await mp.slots(serviceId, {from: from, to: to});
+
+      var times = document.getElementById('times');
+      times.textContent = slots.length ? '' : 'No free times this week.';
+      slots.slice(0, 12).forEach(function(free) {
+        var button = times.appendChild(document.createElement('button'));
+        button.textContent = time.format(free.start);
+        button.onclick = function() {
+          slot = free;
+          document.getElementById('chosen').textContent = time.format(slot.start);
+          step('details');
+        };
+      });
+    }
+
+    // 2. The booking. It is not confirmed yet: Makeplans sends the customer a code
+    document.getElementById('details').onsubmit = async function(event) {
+      event.preventDefault();
+      var error = document.getElementById('book-error');
+      error.textContent = '';
+      try {
+        booking = await mp.book({
+          service_id: serviceId,
+          booked_from: slot.timestamp,
+          booked_to: slot.timestamp_end,
+          person_attributes: {name: this.elements.name.value, email: this.elements.email.value, locale: Makeplans.locale(navigator.language)}
+        });
+        booking.state === 'awaiting_verification' ? step('verify') : finish(booking);
+      } catch (failure) {
+        if (failure.taken) {
+          // Someone else got the time first
+          await showTimes();
+          step('pick');
+          alert('That time was just taken. Pick another.');
+        } else {
+          error.textContent = failure.message;
+        }
+      }
+    };
+
+    // 3. The code from the email
+    document.getElementById('verify').onsubmit = async function(event) {
+      event.preventDefault();
+      try {
+        finish(await mp.verify(booking.id, this.elements.code.value));
+      } catch (failure) {
+        document.getElementById('code-error').textContent = failure.message;
+      }
+    };
+
+    function finish(verified) {
+      var texts = {
+        confirmed: 'See you ' + time.format(slot.start) + '.',
+        awaiting_confirmation: 'Your request is sent. You get an email when it is approved.',
+        awaiting_payment: 'One step left: pay to complete the booking.'
+      };
+      document.getElementById('result').textContent = texts[verified.state] || verified.state;
+      var link = document.getElementById('calendar');
+      if (verified.state === 'awaiting_payment') {
+        link.textContent = 'Pay now';
+        link.href = verified.payment_url;
+      } else {
+        link.href = mp.calendarUrl(booking.id, booking.token);
+      }
+      step('done');
+    }
+
+    showTimes().catch(function(error) {
+      document.getElementById('times').textContent = error.message;
+    });
+  </script>
+</body>
+</html>
