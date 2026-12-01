@@ -4,6 +4,8 @@
   "description": "Client for the Makeplans public API: services, free times and bookings from the browser, with no API key",
   "keywords": ["makeplans", "booking", "appointments", "scheduling", "api"],
   "homepage": "https://developer.makeplans.com",
+  "repository": {"type": "git", "url": "git+https://github.com/makeplans/client-js.git"},
+  "bugs": "https://github.com/makeplans/client-js/issues",
   "license": "MIT",
   "author": "MakePlans AS",
   "type": "module",
